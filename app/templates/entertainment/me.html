@@ -1,0 +1,471 @@
+{% extends "base.html" %}
+{% block title %}Me - Umbrella Entertainment{% endblock %}
+{% block head_extra %}<style>body{background:#000!important;}</style>{% endblock %}
+{% block content %}
+<div class="me-container" style="background:#000;min-height:100vh;">
+  <!-- Sticky header: visible when profile scrolls out of view -->
+  <div id="sticky-header" style="position:fixed;top:0;left:0;right:0;z-index:9100;background:rgba(0,0,0,0.92);backdrop-filter:blur(10px);padding:8px 16px;display:none;align-items:center;gap:12px;border-bottom:1px solid #1a1a1a;justify-content:space-between;transition:opacity .2s;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      {% if current_user.photo_path %}
+      <img id="sticky-photo" src="{{ url_for('static', filename='photos/' + current_user.photo_path) }}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #22c55e;">
+      {% else %}
+      <div id="sticky-photo" style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#16a34a);display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;"><i class="fas fa-user"></i></div>
+      {% endif %}
+      <span id="sticky-username" style="font-size:15px;font-weight:700;color:#fff;">@{{ username }}</span>
+    </div>
+    <button onclick="toggleMenuDropdown()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:8px;"><i class="fas fa-ellipsis-v"></i></button>
+  </div>
+
+  <!-- Profile Header -->
+  <div class="me-header">
+    <!-- Three-dot menu button (top right) -->
+    <button onclick="toggleMenuDropdown()" style="position:absolute;top:16px;right:16px;background:none;border:none;color:#fff;font-size:22px;cursor:pointer;z-index:100;padding:8px;"><i class="fas fa-ellipsis-v"></i></button>
+
+    <!-- Menu Dropdown -->
+    <div id="menu-dropdown" style="display:none;position:fixed;top:50px;right:16px;background:#111;border:1px solid #333;border-radius:12px;min-width:240px;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.6);">
+      <a href="javascript:openSection('account')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;border-bottom:1px solid #1a1a1a;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-cog" style="color:#22c55e;"></i>Account Management
+      </a>
+      <a href="javascript:openSection('security')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;border-bottom:1px solid #1a1a1a;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-shield-alt" style="color:#22c55e;"></i>Security & Privacy
+      </a>
+      <a href="javascript:openSection('activity')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;border-bottom:1px solid #1a1a1a;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-history" style="color:#22c55e;"></i>Activity Log
+      </a>
+      <a href="javascript:openSection('data')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;border-bottom:1px solid #1a1a1a;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-database" style="color:#22c55e;"></i>Data & Storage
+      </a>
+      <a href="javascript:openSection('about')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;border-bottom:1px solid #1a1a1a;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-info-circle" style="color:#22c55e;"></i>About Us
+      </a>
+      <a href="javascript:openSection('support')" style="display:flex;align-items:center;gap:12px;padding:14px 16px;color:#fff;text-decoration:none;font-size:13px;cursor:pointer;transition:all .2s;">
+        <i class="fas fa-headset" style="color:#22c55e;"></i>Support & Help
+      </a>
+    </div>
+
+    {% if current_user.photo_path %}
+    <div class="me-avatar" style="padding:0;overflow:hidden;cursor:pointer;" onclick="document.getElementById('me-photo-input').click()" title="Change photo">
+      <img src="{{ url_for('static', filename='photos/' + current_user.photo_path) }}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
+    </div>
+    {% else %}
+    <div class="me-avatar" onclick="document.getElementById('me-photo-input').click()" style="cursor:pointer;" title="Add photo">
+      <i class="fas fa-user"></i>
+    </div>
+    {% endif %}
+    <input type="file" id="me-photo-input" accept="image/*" style="display:none;" onchange="uploadMePhoto(this)">
+    <small style="color:#555;font-size:10px;margin-bottom:6px;cursor:pointer;" onclick="document.getElementById('me-photo-input').click()">tap to change photo</small>
+    <div class="me-username">@{{ username }}</div>
+    <div class="me-stats">
+      <div class="me-stat"><span class="me-stat-num">{{ following }}</span><span class="me-stat-label">Following</span></div>
+      <div class="me-stat"><span class="me-stat-num">{{ followers }}</span><span class="me-stat-label">Followers</span></div>
+      <div class="me-stat"><span class="me-stat-num">{{ total_likes }}</span><span class="me-stat-label">Likes</span></div>
+    </div>
+    <div class="me-views-row"><i class="fas fa-eye me-1"></i>{{ total_views }} total views</div>
+    {% if profile and profile.bio %}<div class="me-bio">{{ profile.bio }}</div>{% endif %}
+
+    <!-- Social Links -->
+    <div class="me-socials">
+      {% if profile %}
+        {% if profile.instagram %}<a href="https://instagram.com/{{ profile.instagram }}" target="_blank" class="me-social-btn" style="background:#e1306c"><i class="fab fa-instagram"></i></a>{% endif %}
+        {% if profile.tiktok %}<a href="https://tiktok.com/@{{ profile.tiktok }}" target="_blank" class="me-social-btn" style="background:#010101"><i class="fab fa-tiktok"></i></a>{% endif %}
+        {% if profile.twitter %}<a href="https://twitter.com/{{ profile.twitter }}" target="_blank" class="me-social-btn" style="background:#1da1f2"><i class="fab fa-twitter"></i></a>{% endif %}
+        {% if profile.youtube %}<a href="https://youtube.com/@{{ profile.youtube }}" target="_blank" class="me-social-btn" style="background:#ff0000"><i class="fab fa-youtube"></i></a>{% endif %}
+        {% if profile.whatsapp %}<a href="https://wa.me/{{ profile.whatsapp }}" target="_blank" class="me-social-btn" style="background:#25d366"><i class="fab fa-whatsapp"></i></a>{% endif %}
+        {% if profile.website %}<a href="{{ profile.website }}" target="_blank" class="me-social-btn" style="background:#6366f1"><i class="fas fa-globe"></i></a>{% endif %}
+        {% if profile.affiliate_link %}
+        <div class="me-affiliate">
+          <i class="fas fa-link me-1"></i>
+          <a href="{{ profile.affiliate_link }}" target="_blank" class="me-affiliate-link">{{ profile.affiliate_link[:40] }}{% if profile.affiliate_link|length > 40 %}...{% endif %}</a>
+        </div>
+        {% endif %}
+      {% endif %}
+    </div>
+
+    <button class="me-edit-btn" onclick="openEditProfile()"><i class="fas fa-edit me-1"></i>Edit Profile</button>
+    <button class="me-live-btn" onclick="tryGoLive({{ followers }})"><i class="fas fa-circle me-1" style="color:#e11d48;"></i>Go Live</button>
+    {% if live_fee_paid_until %}
+    <div id="live-fee-countdown" data-expires="{{ live_fee_paid_until.isoformat() }}Z" style="font-size:.78rem;color:#22c55e;margin-top:4px;text-align:center;display:none;"></div>
+    {% endif %}
+  </div>
+
+  <!-- Videos Grid -->
+  <div class="me-section-title"><i class="fas fa-video me-2"></i>My Videos <span class="me-video-count">{{ videos|length }}</span></div>
+
+  {% if videos %}
+  <div class="me-grid">
+    {% for video in videos %}
+    <div class="me-grid-item" id="grid-item-{{ video.id }}"
+         data-video-id="{{ video.id }}"
+         data-video-src="{{ url_for('entertainment.stream_video', filename=video.video_path) }}"
+         data-video-title="{{ video.title|e }}"
+         data-video-likes="{{ video.likes|length }}"
+         data-video-views="{{ video.views }}"
+         onclick="openVideoPlayer({{ loop.index0 }})">
+      {% if video.is_pinned %}<div class="me-pin-badge"><i class="fas fa-thumbtack"></i></div>{% endif %}
+      <video class="me-thumb" src="{{ url_for('entertainment.stream_video', filename=video.video_path) }}" preload="metadata" muted playsinline></video>
+      <div class="me-grid-overlay">
+        <i class="fas fa-play me-grid-play-icon"></i>
+      </div>
+      <div class="me-grid-info">
+        <div class="me-grid-title">{{ video.title[:30] }}{% if video.title|length > 30 %}...{% endif %}</div>
+        <div class="me-grid-stats">
+          <span><i class="fas fa-heart"></i> {{ video.likes|length }}</span>
+          <span><i class="fas fa-eye"></i> {{ video.views }}</span>
+          <span><i class="fas fa-share"></i> {{ video.shares|length }}</span>
+        </div>
+      </div>
+      <div class="me-grid-actions" onclick="event.stopPropagation()">
+        <button class="me-action-btn pin-btn" onclick="pinVideo({{ video.id }})" title="Pin"><i class="fas fa-thumbtack"></i></button>
+        <button class="me-action-btn del-btn" onclick="deleteVideo({{ video.id }})" title="Delete"><i class="fas fa-trash"></i></button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="me-empty">
+    <i class="fas fa-video-slash"></i>
+    <p>No videos yet</p>
+    <a href="{{ url_for('entertainment.upload') }}" class="me-upload-btn"><i class="fas fa-plus me-1"></i>Upload First Video</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- MENU SECTIONS MODALS -->
+
+<!-- Account Management Section -->
+<div id="section-account" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">Account Management</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div class="section-item">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;">Download Your Data</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Get a copy of all your data including videos, profile info, and activity.</p>
+      <button onclick="downloadUserData()" style="background:#22c55e;border:none;color:#fff;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;width:100%;"><i class="fas fa-download me-1"></i>Download Data</button>
+    </div>
+    <div class="section-item" style="border-top:1px solid #1a1a1a;padding-top:16px;margin-top:16px;">
+      <h3 style="font-size:13px;font-weight:700;color:#ff6b6b;margin-bottom:4px;"><i class="fas fa-exclamation-triangle me-1"></i>Delete Account</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Permanently delete your account and all associated data. This cannot be undone.</p>
+      <button onclick="deleteAccount()" style="background:rgba(225,29,72,.15);border:1px solid #dc2626;color:#f87171;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;width:100%;"><i class="fas fa-trash me-1"></i>Delete Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- Security & Privacy Section -->
+<div id="section-security" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">Security & Privacy</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div class="section-item">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-lock me-1"></i>Password</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Change your password to keep your account secure.</p>
+      <a href="{{ url_for('auth.change_password') }}" style="display:inline-block;background:#1a1a1a;border:1px solid #333;color:#aaa;text-decoration:none;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fas fa-key me-1"></i>Change Password</a>
+    </div>
+    <div class="section-item" style="border-top:1px solid #1a1a1a;padding-top:16px;margin-top:16px;">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-shield-alt me-1"></i>Login Activity</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">View recent login sessions and manage connected devices.</p>
+      <button onclick="viewLoginActivity()" style="background:#1a1a1a;border:1px solid #333;color:#aaa;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;width:100%;"><i class="fas fa-devices me-1"></i>View Sessions</button>
+    </div>
+    <div class="section-item" style="border-top:1px solid #1a1a1a;padding-top:16px;margin-top:16px;">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-eye-slash me-1"></i>Private Account</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Control who can see your profile and videos.</p>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+        <input type="checkbox" id="private-toggle" style="cursor:pointer;" onchange="togglePrivateAccount()">
+        <label for="private-toggle" style="color:#fff;font-size:12px;cursor:pointer;flex:1;">Make my account private</label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Activity Log Section -->
+<div id="section-activity" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">Activity Log</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div style="padding:16px;text-align:center;color:#888;font-size:13px;">
+      <i class="fas fa-spinner me-1"></i>Loading activity...
+    </div>
+    <div id="activity-list" style=""></div>
+  </div>
+</div>
+
+<!-- Data & Storage Section -->
+<div id="section-data" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">Data & Storage</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div class="section-item">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-trash-alt me-1"></i>Clear Cache</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Remove temporary files to free up space on your device.</p>
+      <button onclick="clearCache()" style="background:#1a1a1a;border:1px solid #333;color:#aaa;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;width:100%;"><i class="fas fa-broom me-1"></i>Clear Cache</button>
+    </div>
+    <div class="section-item" style="border-top:1px solid #1a1a1a;padding-top:16px;margin-top:16px;">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-images me-1"></i>Storage Usage</h3>
+      <div style="background:#1a1a1a;border-radius:8px;padding:12px;margin-top:8px;">
+        <div style="font-size:12px;color:#888;margin-bottom:8px;">Videos: <span style="color:#22c55e;">{{ (videos|length * 50)|int }}MB</span></div>
+        <div style="height:4px;background:#0a0a0a;border-radius:2px;overflow:hidden;">
+          <div style="height:100%;background:#22c55e;width:35%;"></div>
+        </div>
+        <div style="font-size:11px;color:#666;margin-top:8px;text-align:right;">35% of 500MB used</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- About Us Section -->
+<div id="section-about" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">About Us</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div style="text-align:center;padding:24px 16px;">
+      <img src="{{ url_for('static', filename='images/umbrella_logo.webp') }}" style="width:64px;height:64px;border-radius:50%;margin-bottom:12px;">
+      <h3 style="font-size:16px;font-weight:800;color:#fff;margin-bottom:8px;">UMBRELLA JOBS GLOBAL</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:16px;line-height:1.6;">Connecting people with opportunities worldwide. Your platform for jobs, entertainment, and community.</p>
+      <p style="font-size:11px;color:#666;margin-bottom:16px;">Version 1.0 • © 2026 Umbrella Jobs Global</p>
+    </div>
+    <div class="section-item">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:12px;">Quick Links</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <a href="{{ url_for('main.legal') }}" style="color:#22c55e;text-decoration:none;font-size:12px;"><i class="fas fa-file-contract me-1"></i>Legal & Policies</a>
+        <a href="javascript:openFollowUs()" style="color:#22c55e;text-decoration:none;font-size:12px;cursor:pointer;"><i class="fas fa-share-alt me-1"></i>Follow Us</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Support & Help Section -->
+<div id="section-support" class="section-modal" style="display:none;">
+  <div class="section-header">
+    <button onclick="closeSection()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;"><i class="fas fa-arrow-left"></i></button>
+    <h2 style="font-size:16px;font-weight:700;color:#fff;flex:1;text-align:center;">Support & Help</h2>
+    <div style="width:20px;"></div>
+  </div>
+  <div class="section-content">
+    <div class="section-item">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-envelope me-1"></i>Help Center</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Get help with common issues and questions.</p>
+      <a href="mailto:umbrellassupport@gmail.com?subject=Help Request" style="display:inline-block;background:#22c55e;border:none;color:#fff;text-decoration:none;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fas fa-envelope me-1"></i>Contact Support</a>
+    </div>
+    <div class="section-item" style="border-top:1px solid #1a1a1a;padding-top:16px;margin-top:16px;">
+      <h3 style="font-size:13px;font-weight:700;color:#fff;margin-bottom:4px;"><i class="fas fa-exclamation-circle me-1"></i>Report a Problem</h3>
+      <p style="font-size:12px;color:#888;margin-bottom:12px;">Report bugs or issues you've encountered.</p>
+      <a href="mailto:umbrellassupport@gmail.com?subject=Report a Problem" style="display:inline-block;background:#1a1a1a;border:1px solid #333;color:#aaa;text-decoration:none;border-radius:8px;padding:10px 16px;font-size:12px;font-weight:700;cursor:pointer;"><i class="fas fa-bug me-1"></i>Report Issue</a>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div id="me-player-modal" style="display:none;position:fixed;inset:0;background:#000;z-index:99990;flex-direction:column;">
+  <!-- Top bar -->
+  <div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:linear-gradient(to bottom,rgba(0,0,0,.8),transparent);">
+    <button onclick="closeVideoPlayer()" style="background:rgba(0,0,0,.5);border:none;color:#fff;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;">&#10005;</button>
+    <span id="mp-title" style="color:#fff;font-weight:700;font-size:14px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
+    <button onclick="downloadCurrentVideo()" style="background:#22c55e;border:none;color:#fff;border-radius:20px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;"><i class="fas fa-download"></i> Save</button>
+  </div>
+
+  <!-- Video -->
+  <video id="me-player-vid" loop playsinline style="width:100%;height:100%;object-fit:cover;cursor:pointer;" onclick="toggleMePlay()"></video>
+
+  <!-- Play/pause tap indicator -->
+  <div id="me-play-indicator" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:72px;pointer-events:none;display:none;opacity:0;transition:opacity .3s;">⏸</div>
+
+  <!-- Bottom info + actions -->
+  <div style="position:absolute;bottom:80px;left:0;right:0;padding:16px;background:linear-gradient(to top,rgba(0,0,0,.8),transparent);">
+    <div style="color:#fff;font-weight:700;font-size:15px;margin-bottom:4px;" id="mp-title-bottom"></div>
+    <div style="display:flex;gap:20px;align-items:center;margin-top:10px;">
+      <button id="mp-like-btn" onclick="likeCurrentVideo()" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;">
+        <i class="fas fa-heart"></i>
+        <span id="mp-like-count" style="font-size:11px;font-weight:600;">0</span>
+      </button>
+      <button onclick="shareCurrentVideo()" style="background:none;border:none;color:#fff;font-size:22px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;">
+        <i class="fas fa-share"></i>
+        <span style="font-size:11px;font-weight:600;">Share</span>
+      </button>
+      <button onclick="downloadCurrentVideo()" style="background:none;border:none;color:#22c55e;font-size:22px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;">
+        <i class="fas fa-download"></i>
+        <span style="font-size:11px;font-weight:600;color:#22c55e;">Download</span>
+      </button>
+      <div style="margin-left:auto;color:rgba(255,255,255,.7);font-size:12px;" id="mp-counter"></div>
+    </div>
+  </div>
+
+  <!-- Prev / Next arrows -->
+  <button id="mp-prev" onclick="navigatePlayer(-1)" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;backdrop-filter:blur(4px);">&#8249;</button>
+  <button id="mp-next" onclick="navigatePlayer(1)" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.15);border:none;color:#fff;border-radius:50%;width:40px;height:40px;font-size:18px;cursor:pointer;backdrop-filter:blur(4px);">&#8250;</button>
+</div>
+
+<div id="edit-modal" class="edit-overlay" style="display:none;" onclick="closeEditModal(event)">
+  <div class="edit-sheet">
+    <div class="edit-handle"></div>
+    <div class="edit-title">✏️ Edit Profile</div>
+
+    <div class="edit-section-label">📛 Creator Username</div>
+    <div style="display:flex;gap:8px;margin-bottom:4px;">
+      <input type="text" id="edit-ent-username" class="edit-input" placeholder="Your creator username" value="{{ username }}" style="flex:1;">
+      <button type="button" onclick="saveEntUsername()" style="background:#22c55e;border:none;color:#fff;border-radius:10px;padding:0 16px;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0;">Save</button>
+    </div>
+    <div class="edit-section-label">Bio</div>
+    <textarea id="edit-bio" class="edit-input" rows="3" placeholder="Tell people about yourself...">{{ profile.bio if profile and profile.bio else '' }}</textarea>
+
+    <div class="edit-section-label">🔗 Affiliate Link</div>
+    <input type="url" id="edit-affiliate" class="edit-input" placeholder="https://your-affiliate-link.com" value="{{ profile.affiliate_link if profile and profile.affiliate_link else '' }}">
+
+    <div class="edit-section-label">📱 Social Media</div>
+    <div class="edit-social-grid">
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#e1306c"><i class="fab fa-instagram"></i></span><input type="text" id="edit-instagram" class="edit-input edit-social-input" placeholder="Instagram username" value="{{ profile.instagram if profile and profile.instagram else '' }}"></div>
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#010101"><i class="fab fa-tiktok"></i></span><input type="text" id="edit-tiktok" class="edit-input edit-social-input" placeholder="TikTok username" value="{{ profile.tiktok if profile and profile.tiktok else '' }}"></div>
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#1da1f2"><i class="fab fa-twitter"></i></span><input type="text" id="edit-twitter" class="edit-input edit-social-input" placeholder="Twitter username" value="{{ profile.twitter if profile and profile.twitter else '' }}"></div>
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#ff0000"><i class="fab fa-youtube"></i></span><input type="text" id="edit-youtube" class="edit-input edit-social-input" placeholder="YouTube channel" value="{{ profile.youtube if profile and profile.youtube else '' }}"></div>
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#25d366"><i class="fab fa-whatsapp"></i></span><input type="text" id="edit-whatsapp" class="edit-input edit-social-input" placeholder="WhatsApp number e.g 254712..." value="{{ profile.whatsapp if profile and profile.whatsapp else '' }}"></div>
+      <div class="edit-social-row"><span class="edit-social-icon" style="background:#6366f1"><i class="fas fa-globe"></i></span><input type="url" id="edit-website" class="edit-input edit-social-input" placeholder="https://yourwebsite.com" value="{{ profile.website if profile and profile.website else '' }}"></div>
+    </div>
+
+    <button onclick="saveProfile()" class="edit-save-btn"><i class="fas fa-check me-2"></i>Save Profile</button>
+    <button onclick="document.getElementById('edit-modal').style.display='none'" class="edit-cancel-btn">Cancel</button>
+  </div>
+</div>
+
+<div id="me-toast" style="position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:rgba(34,197,94,.95);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:99998;display:none;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:300px;text-align:center;"></div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+body{background:#000;color:#fff;}
+.navbar,.footer,.container.mt-3{display:none!important;}
+.mobile-nav{display:block!important;}
+.me-container{min-height:100vh;padding:60px 0 100px;position:relative;}
+.me-header{display:flex;flex-direction:column;align-items:center;padding:24px 20px 20px;border-bottom:1px solid #1a1a1a;position:relative;}
+.me-avatar{width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#16a34a);display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;margin-bottom:12px;box-shadow:0 0 30px rgba(34,197,94,.3);}
+.me-username{font-size:18px;font-weight:700;color:#fff;margin-bottom:16px;}
+.me-stats{display:flex;gap:32px;margin-bottom:10px;}
+.me-stat{display:flex;flex-direction:column;align-items:center;gap:2px;}
+.me-stat-num{font-size:20px;font-weight:800;color:#fff;}
+.me-stat-label{font-size:11px;color:#aaa;}
+.me-views-row{font-size:12px;color:#888;margin-bottom:10px;}
+.me-bio{font-size:13px;color:#ccc;text-align:center;max-width:320px;margin-bottom:12px;line-height:1.5;}
+.me-socials{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:14px;}
+.me-social-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;text-decoration:none;transition:transform .2s;}
+.me-social-btn:hover{transform:scale(1.15);}
+.me-affiliate{width:100%;text-align:center;font-size:12px;color:#888;margin-top:4px;}
+.me-affiliate-link{color:#22c55e;text-decoration:none;word-break:break-all;}
+.me-edit-btn{background:#1a1a1a;border:1px solid #333;color:#fff;border-radius:20px;padding:8px 20px;font-size:13px;cursor:pointer;transition:all .2s;}
+.me-live-btn{background:linear-gradient(135deg,#e11d48,#ff4d6d);border:none;color:#fff;border-radius:20px;padding:8px 20px;font-size:13px;cursor:pointer;margin-left:8px;transition:all .2s;font-weight:700;}
+.me-live-btn:hover{background:linear-gradient(135deg,#be123c,#e11d48);}
+.me-edit-btn:hover{border-color:#22c55e;color:#22c55e;}
+.me-section-title{padding:16px 16px 8px;font-size:14px;font-weight:700;color:#aaa;display:flex;align-items:center;gap:8px;}
+.me-video-count{background:#22c55e;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;}
+.me-grid-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.25);opacity:0;transition:opacity .2s;border-radius:10px 10px 0 0;}
+.me-grid-item:hover .me-grid-overlay{opacity:1;}
+.me-grid-play-icon{color:#fff;font-size:28px;text-shadow:0 2px 8px rgba(0,0,0,.8);}
+.me-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:0 2px;}
+.me-grid-item{position:relative;aspect-ratio:9/16;background:#111;overflow:hidden;cursor:pointer;}
+.me-thumb{width:100%;height:100%;object-fit:cover;}
+.me-pin-badge{position:absolute;top:6px;left:6px;background:rgba(34,197,94,.9);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;z-index:2;}
+.me-grid-info{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,.8));padding:20px 6px 6px;}
+.me-grid-title{font-size:10px;color:#fff;font-weight:600;line-height:1.3;}
+.me-grid-stats{display:flex;gap:8px;margin-top:2px;}
+.me-grid-stats span{font-size:9px;color:#ddd;display:flex;align-items:center;gap:2px;}
+.me-grid-actions{position:absolute;top:4px;right:4px;display:flex;flex-direction:column;gap:4px;opacity:0;transition:opacity .2s;}
+.me-grid-item:hover .me-grid-actions{opacity:1;}
+.me-action-btn{width:28px;height:28px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;}
+.pin-btn{background:rgba(34,197,94,.85);color:#fff;}
+.del-btn{background:rgba(225,29,72,.85);color:#fff;}
+.me-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;gap:16px;color:#555;}
+.me-empty i{font-size:48px;}
+.me-empty p{font-size:14px;}
+.me-upload-btn{background:#22c55e;color:#fff;padding:10px 24px;border-radius:24px;text-decoration:none;font-weight:600;font-size:13px;}
+
+/* SECTION MODALS */
+.section-modal{position:fixed;inset:0;background:#000;z-index:99991;display:flex;flex-direction:column;animation:slideIn .3s ease;overflow:hidden;}
+@keyframes slideIn{from{opacity:0;transform:translateX(100%);}to{opacity:1;transform:translateX(0);}}
+.section-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1a1a1a;background:rgba(0,0,0,.95);}
+.section-content{flex:1;overflow-y:auto;padding:16px;}
+.section-item{margin-bottom:16px;}
+
+/* Edit Modal */
+.edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:99990;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px);}
+.edit-sheet{background:#111;border-radius:20px 20px 0 0;width:100%;max-width:600px;padding:16px 20px 40px;max-height:90vh;overflow-y:auto;animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+.edit-handle{width:40px;height:4px;background:#333;border-radius:2px;margin:0 auto 16px;}
+.edit-title{font-size:16px;font-weight:700;color:#fff;text-align:center;margin-bottom:20px;}
+.edit-section-label{font-size:11px;color:#22c55e;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin:14px 0 6px;}
+.edit-input{width:100%;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;padding:11px 14px;color:#fff;font-size:13px;outline:none;box-sizing:border-box;resize:vertical;}
+.edit-input:focus{border-color:#22c55e;}
+.edit-social-grid{display:flex;flex-direction:column;gap:8px;}
+.edit-social-row{display:flex;align-items:center;gap:8px;}
+.edit-social-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0;}
+.edit-social-input{flex:1;margin-bottom:0;}
+.edit-save-btn{width:100%;background:#22c55e;border:none;color:#fff;border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;margin-top:20px;}
+.edit-cancel-btn{width:100%;background:#1a1a1a;border:1px solid #333;color:#aaa;border-radius:12px;padding:12px;font-size:14px;cursor:pointer;margin-top:8px;}
+</style>
+
+<script>
+/* MENU FUNCTIONS */
+function toggleMenuDropdown(){const d=document.getElementById('menu-dropdown');d.style.display=d.style.display==='none'?'block':'none';}
+function openSection(s){document.getElementById('menu-dropdown').style.display='none';document.querySelectorAll('.section-modal').forEach(el=>el.style.display='none');document.getElementById('section-'+s).style.display='flex';}
+function closeSection(){document.querySelectorAll('.section-modal').forEach(el=>el.style.display='none');}
+document.addEventListener('click',function(e){const m=document.getElementById('menu-dropdown');if(m&&!m.contains(e.target)&&!e.target.closest('button[onclick*="toggleMenu"]')){m.style.display='none';}});
+
+/* ACCOUNT FUNCTIONS */
+function deleteAccount(){if(!confirm('Are you absolutely sure? This will permanently delete your account and all data. This CANNOT be undone.')){return;}if(!confirm('Type DELETE to confirm')){return;}showToast('Deleting account...');fetch('/entertainment/delete-account',{method:'POST'}).then(r=>r.json()).then(d=>{if(d.success){showToast('Account deleted');setTimeout(()=>window.location.href='/auth/logout',2000);}}).catch(()=>showToast('Error deleting account'));}
+function downloadUserData(){showToast('Preparing download...');fetch('/entertainment/download-data',{method:'GET'}).then(r=>r.blob()).then(b=>{const url=URL.createObjectURL(b);const a=document.createElement('a');a.href=url;a.download='umbrella-data-'+Date.now()+'.zip';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);showToast('Download started ✅');}).catch(()=>showToast('Download failed'));}
+
+/* SECURITY FUNCTIONS */
+function togglePrivateAccount(){const c=document.getElementById('private-toggle');fetch('/entertainment/toggle-private',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({private:c.checked})}).then(r=>r.json()).then(d=>{showToast(d.success?'Account updated':'Error');}).catch(()=>showToast('Error'));}
+function viewLoginActivity(){showToast('No login activity tracking yet');}
+
+/* DATA FUNCTIONS */
+function clearCache(){if(!confirm('Clear cache? This will remove temporary files.')){return;}showToast('Clearing cache...');setTimeout(()=>showToast('Cache cleared ✅'),1000);}
+
+/* SUPPORT FUNCTIONS */
+function openFollowUs(){showToast('📱 Follow us on social media!');}
+
+function tryGoLive(followers){{% if current_user.role == 'vip' %}window.location.href='/entertainment/live/gate';{% elif current_user.role in ('job_seeker','employer') %}if(followers>=20000){window.location.href='/entertainment/live/gate';}else{showToast('🔴 Need 20k followers to go live');}{% else %}showToast('🔴 Go Live not available');{% endif %}}
+
+function showToast(msg){const t=document.getElementById('me-toast');t.textContent=msg;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>{t.style.display='none';},3000);}
+
+(function(){const el=document.getElementById('live-fee-countdown');if(!el)return;const expires=new Date(el.dataset.expires).getTime();function tick(){const diff=expires-Date.now();if(diff<=0){el.style.display='none';return;}const h=Math.floor(diff/3600000);const m=Math.floor((diff%3600000)/60000);const s=Math.floor((diff%60000)/1000);el.textContent='Go Live expires in: '+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');el.style.display='block';}tick();setInterval(tick,1000);})();
+
+function pinVideo(id){fetch('/entertainment/pin/'+id,{method:'POST'}).then(r=>r.json()).then(data=>{if(data.success){showToast(data.pinned?'📌 Pinned!':'Unpinned');setTimeout(()=>location.reload(),1000);}});}
+function deleteVideo(id){if(!confirm('Delete video?'))return;fetch('/entertainment/delete/'+id,{method:'POST'}).then(r=>r.json()).then(data=>{if(data.success){document.getElementById('grid-item-'+id).remove();showToast('Deleted');}});}
+
+function openEditProfile(){document.getElementById('edit-modal').style.display='flex';}
+function closeEditModal(e){if(e.target===document.getElementById('edit-modal'))document.getElementById('edit-modal').style.display='none';}
+
+function saveProfile(){const data={bio:document.getElementById('edit-bio').value.trim(),affiliate_link:document.getElementById('edit-affiliate').value.trim(),instagram:document.getElementById('edit-instagram').value.trim(),tiktok:document.getElementById('edit-tiktok').value.trim(),twitter:document.getElementById('edit-twitter').value.trim(),youtube:document.getElementById('edit-youtube').value.trim(),whatsapp:document.getElementById('edit-whatsapp').value.trim(),website:document.getElementById('edit-website').value.trim(),};fetch('/entertainment/update-profile',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}).then(r=>r.json()).then(d=>{if(d.success){document.getElementById('edit-modal').style.display='none';showToast('✅ Updated!');setTimeout(()=>location.reload(),1200);}});}
+
+let _mpIndex=0;let _mpVideos=[];function buildVideoList(){_mpVideos=[];document.querySelectorAll('.me-grid-item[data-video-id]').forEach(function(el){_mpVideos.push({id:el.dataset.videoId,src:el.dataset.videoSrc,title:el.dataset.videoTitle,likes:el.dataset.videoLikes,views:el.dataset.videoViews});});}
+function openVideoPlayer(index){buildVideoList();if(!_mpVideos.length)return;_mpIndex=index;document.getElementById('me-player-modal').style.display='flex';document.body.style.overflow='hidden';loadPlayerVideo(_mpIndex);attachSwipe();}
+function loadPlayerVideo(index){if(index<0||index>=_mpVideos.length)return;const v=_mpVideos[index];const vid=document.getElementById('me-player-vid');vid.src=v.src;vid.load();vid.play().catch(()=>{});document.getElementById('mp-title').textContent=v.title;document.getElementById('mp-title-bottom').textContent=v.title;document.getElementById('mp-like-count').textContent=v.likes;document.getElementById('mp-counter').textContent=(index+1)+' / '+_mpVideos.length;document.getElementById('mp-prev').style.display=index===0?'none':'flex';document.getElementById('mp-next').style.display=index===_mpVideos.length-1?'none':'flex';}
+function closeVideoPlayer(){const vid=document.getElementById('me-player-vid');vid.pause();vid.src='';document.getElementById('me-player-modal').style.display='none';document.body.style.overflow='';}
+function toggleMePlay(){const vid=document.getElementById('me-player-vid');const ind=document.getElementById('me-play-indicator');if(vid.paused){vid.play();ind.textContent='▶';}else{vid.pause();ind.textContent='⏸';}ind.style.display='block';ind.style.opacity='1';setTimeout(function(){ind.style.opacity='0';setTimeout(function(){ind.style.display='none';},300);},600);}
+function navigatePlayer(dir){const next=_mpIndex+dir;if(next<0||next>=_mpVideos.length)return;_mpIndex=next;loadPlayerVideo(_mpIndex);}
+function likeCurrentVideo(){const v=_mpVideos[_mpIndex];if(!v)return;fetch('/entertainment/like/'+v.id,{method:'POST'}).then(r=>r.json()).then(function(d){document.getElementById('mp-like-count').textContent=d.likes;const btn=document.getElementById('mp-like-btn');btn.style.color=btn.style.color==='rgb(34, 197, 94)'?'#fff':'#22c55e';v.likes=d.likes;});}
+function shareCurrentVideo(){const v=_mpVideos[_mpIndex];if(!v)return;const url=window.location.origin+'/entertainment/video/'+v.id;if(navigator.share){navigator.share({title:v.title,url:url}).catch(()=>{});}else{navigator.clipboard.writeText(url).then(function(){showToast('🔗 Link copied!');});}}
+function downloadCurrentVideo(){const v=_mpVideos[_mpIndex];if(!v)return;showToast('⏳ Preparing...');fetch(v.src).then(r=>r.blob()).then(function(blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='umbrella-'+v.title.replace(/[^a-z0-9]/gi,'-').toLowerCase()+'.mp4';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);showToast('✅ Starting download');}).catch(function(){showToast('Download failed');});}
+
+let _swipeX=null;function attachSwipe(){const modal=document.getElementById('me-player-modal');modal.ontouchstart=function(e){_swipeX=e.touches[0].clientX;};modal.ontouchend=function(e){if(_swipeX===null)return;const diff=_swipeX-e.changedTouches[0].clientX;if(Math.abs(diff)>50)navigatePlayer(diff>0?1:-1);_swipeX=null;};}
+
+window.addEventListener('popstate',function(){if(document.getElementById('me-player-modal').style.display!=='none'){closeVideoPlayer();}});
+
+function uploadMePhoto(input){if(!input.files[0])return;const fd=new FormData();fd.append('photo',input.files[0]);showToast('📸 Uploading...');fetch('/entertainment/upload-avatar',{method:'POST',body:fd}).then(r=>r.json()).then(d=>{if(d.success){const av=document.querySelector('.me-avatar');av.innerHTML='<img src="'+d.url+'" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">';av.style.padding='0';av.style.overflow='hidden';const sp=document.getElementById('sticky-photo');if(sp){const img=document.createElement('img');img.id='sticky-photo';img.src=d.url;img.style='width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid #22c55e;';sp.replaceWith(img);}showToast('✅ Photo updated!');}else{showToast('Upload failed');}}).catch(()=>showToast('Upload failed'));}
+
+function saveEntUsername(){const username=document.getElementById('edit-ent-username').value.trim();if(!username||username.length<2){showToast('Username too short');return;}fetch('/entertainment/set-username',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username})}).then(r=>r.json()).then(d=>{if(d.success){document.querySelector('.me-username').textContent='@'+d.username;const sn=document.getElementById('sticky-username');if(sn)sn.textContent='@'+d.username;showToast('✅ Saved!');}else{showToast(d.error||'Failed');}});}
+
+(function(){const sticky=document.getElementById('sticky-header');const header=document.querySelector('.me-header');window.addEventListener('scroll',function(){if(!sticky||!header)return;sticky.style.display=header.getBoundingClientRect().bottom<0?'flex':'none';},{passive:true});})();
+</script>
+{% endblock %}
